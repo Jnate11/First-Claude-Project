@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Poker Bankroll Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --panel: #111111;
+    --panel-2: #161616;
+    --border: #222222;
+    --border-hi: #333333;
+    --text: #e5e5e5;
+    --muted: #707070;
+    --dim: #999999;
+    --accent: #00ff88;
+    --accent-dim: #00cc6a;
+    --warn: #ffb020;
+    --danger: #ff4d4d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 14px; line-height: 1.5; }
+  body { min-height: 100vh; padding: 24px 20px 80px; }
+  .container { max-width: 960px; margin: 0 auto; }
+
+  header { border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+  h1 { font-family: 'Inter', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: -0.02em; text-transform: uppercase; }
+  h1 .dot { color: var(--accent); }
+  .ticker { color: var(--muted); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+  .ticker b { color: var(--accent); font-weight: 500; }
+
+  .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border); margin-bottom: 24px; }
+  .mode-tab { padding: 14px 16px; background: var(--panel); color: var(--muted); border: none; font-family: inherit; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.15em; cursor: pointer; transition: color .15s, background .15s; }
+  .mode-tab + .mode-tab { border-left: 1px solid var(--border); }
+  .mode-tab:hover { color: var(--text); }
+  .mode-tab.active { background: var(--panel-2); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); margin-bottom: 16px; }
+  .panel-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+  .panel-header .tag { color: var(--accent); font-weight: 500; }
+  .panel-body { padding: 20px 16px; }
+
+  .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 20px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-label { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .field-label .info { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1px solid var(--border-hi); color: var(--muted); font-size: 9px; cursor: help; position: relative; font-family: 'Inter', sans-serif; }
+  .field-label .info:hover { color: var(--accent); border-color: var(--accent); }
+  .field-label .info .tip { display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: 260px; background: #000; border: 1px solid var(--border-hi); padding: 10px 12px; font-size: 11px; font-family: 'JetBrains Mono', monospace; color: var(--dim); text-transform: none; letter-spacing: 0; line-height: 1.5; z-index: 10; text-align: left; }
+  .field-label .info:hover .tip { display: block; }
+  .field-label .info .tip::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--border-hi); }
+
+  input[type="text"], input[type="number"], select {
+    background: #000;
+    border: 1px solid var(--border-hi);
+    color: var(--text);
+    padding: 10px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s;
+    width: 100%;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input::placeholder { color: #444; }
+  select { cursor: pointer; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 32px; }
+
+  .stakes-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .output-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1px; background: var(--border); }
+  .output-cell { background: var(--panel-2); padding: 18px 16px; }
+  .output-label { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .output-value { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+  .output-value.accent { color: var(--accent); }
+  .output-value.warn { color: var(--warn); }
+  .output-value.danger { color: var(--danger); }
+  .output-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .meta-row { display: flex; justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+  .meta-row .val { color: var(--text); }
+
+  details { border-top: 1px solid var(--border); }
+  details summary { padding: 12px 16px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; user-select: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary:hover { color: var(--text); }
+  details summary::after { content: '+'; font-size: 14px; font-weight: 400; color: var(--muted); }
+  details[open] summary::after { content: '−'; }
+  details[open] summary { color: var(--accent); }
+  .methodology { padding: 0 16px 16px; font-size: 12px; color: var(--dim); line-height: 1.7; font-family: 'JetBrains Mono', monospace; }
+  .methodology p { margin-bottom: 10px; }
+  .methodology code { background: #000; color: var(--accent); padding: 1px 6px; border: 1px solid var(--border); font-size: 11.5px; }
+  .methodology .eq { background: #000; border: 1px solid var(--border); padding: 10px 12px; margin: 10px 0; color: var(--text); overflow-x: auto; }
+  .methodology ul { margin: 8px 0 12px 16px; }
+  .methodology li { margin-bottom: 4px; }
+
+  .action-summary { background: #000; border: 1px solid var(--accent); padding: 16px; margin-top: 16px; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.7; position: relative; color: var(--text); }
+  .action-summary::before { content: 'SHAREABLE'; position: absolute; top: -8px; left: 12px; background: var(--bg); color: var(--accent); font-size: 9px; letter-spacing: 0.2em; padding: 0 6px; }
+  .action-summary .line { color: var(--accent); }
+  .action-summary .copy-btn { position: absolute; top: 10px; right: 10px; background: transparent; border: 1px solid var(--border-hi); color: var(--muted); font-family: inherit; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; padding: 4px 8px; cursor: pointer; }
+  .action-summary .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+  .status-banner { padding: 14px 16px; border: 1px solid; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .status-banner.ok { border-color: var(--accent); color: var(--accent); background: rgba(0, 255, 136, 0.04); }
+  .status-banner.short { border-color: var(--warn); color: var(--warn); background: rgba(255, 176, 32, 0.04); }
+  .status-banner .val { color: var(--text); }
+
+  .hidden { display: none !important; }
+
+  footer { text-align: center; color: var(--muted); font-size: 10.5px; letter-spacing: 0.15em; text-transform: uppercase; margin-top: 32px; }
+
+  @media (max-width: 600px) {
+    body { padding: 16px 12px 60px; }
+    h1 { font-size: 16px; }
+    .output-value { font-size: 22px; }
+    .mode-tab { padding: 12px 8px; font-size: 11px; letter-spacing: 0.1em; }
+    .field-label .info .tip { width: 220px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Poker Bankroll Calculator<span class="dot">.</span></h1>
+    <div class="ticker">SESSION <b id="session-id">—</b> · RISK-OF-RUIN TARGET <b>5.00%</b></div>
+  </header>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="cash">Cash Game</button>
+    <button class="mode-tab" data-mode="tourney">Tournament</button>
+  </div>
+
+  <!-- CASH MODE -->
+  <section id="mode-cash">
+    <div class="panel">
+      <div class="panel-header"><span>Inputs</span><span class="tag">CASH</span></div>
+      <div class="panel-body">
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label">Stakes</label>
+            <select id="cash-stakes">
+              <option value="1|2">$1 / $2</option>
+              <option value="2|5" selected>$2 / $5</option>
+              <option value="5|10">$5 / $10</option>
+              <option value="10|25">$10 / $25</option>
+              <option value="25|50">$25 / $50</option>
+              <option value="50|100">$50 / $100</option>
+              <option value="custom">Custom…</option>
+            </select>
+          </div>
+          <div class="field" id="cash-custom-wrap" style="display:none">
+            <label class="field-label">Custom Stakes (SB / BB)</label>
+            <div class="stakes-row">
+              <input type="number" id="cash-sb" placeholder="SB" min="0" step="0.01">
+              <input type="number" id="cash-bb" placeholder="BB" min="0" step="0.01">
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">
+              Win Rate (BB/100)
+              <span class="info">?<span class="tip">Big blinds won per 100 hands. 2–5 BB/100 is strong for live low/mid stakes; 3–8 for online. Negative values block calculation.</span></span>
+            </label>
+            <input type="number" id="cash-wr" value="5" step="0.1">
+          </div>
+          <div class="field">
+            <label class="field-label">
+              Std. Deviation (BB/100)
+              <span class="info">?<span class="tip">Typical: ~85–100 for live NLHE, ~90–110 for 6-max online NLHE. Higher for loose/short-stacked games. Default 100 is a safe midpoint.</span></span>
+            </label>
+            <input type="number" id="cash-sd" value="100" step="1">
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-header" style="border-top:1px solid var(--border)"><span>Required Bankroll</span><span class="tag" id="cash-stakes-tag">$2 / $5</span></div>
+      <div class="output-grid">
+        <div class="output-cell">
+          <div class="output-label">Required BR</div>
+          <div class="output-value accent" id="cash-br">$—</div>
+          <div class="output-sub" id="cash-br-bi">— buy-ins</div>
+        </div>
+        <div class="output-cell">
+          <div class="output-label">Req. in BB</div>
+          <div class="output-value" id="cash-br-bb">—</div>
+          <div class="output-sub">Big blinds</div>
+        </div>
+        <div class="output-cell">
+          <div class="output-label">Risk of Ruin</div>
+          <div class="output-value" id="cash-ror">5.00%</div>
+          <div class="output-sub">Target ceiling</div>
+        </div>
+      </div>
+
+      <details>
+        <summary>How this is calculated</summary>
+        <div class="methodology">
+          <p>Cash bankroll requirement uses the classical risk-of-ruin formula derived from Brownian motion of a player's results. For a player with positive win rate <code>μ</code> (BB/100) and standard deviation <code>σ</code> (BB/100), the risk of ruin for a bankroll <code>B</code> (in BB) is:</p>
+          <div class="eq">RoR = exp( −2 · μ · B / σ² )</div>
+          <p>Solving for <code>B</code> given a target RoR:</p>
+          <div class="eq">B = −( σ² / (2μ) ) · ln(RoR)</div>
+          <p>With target RoR = 5%, <code>ln(0.05) ≈ −2.9957</code>, so:</p>
+          <div class="eq">B_BB = (σ² / 2μ) · 2.9957</div>
+          <p>Dollar bankroll = <code>B_BB × BB size</code>. Buy-in assumed at 100 BB.</p>
+          <p style="color:var(--warn)">Assumptions: win rate and SD estimates are accurate; no major game/skill edge changes. Real-world edge decays over time — recalibrate regularly.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- TOURNEY MODE -->
+  <section id="mode-tourney" class="hidden">
+    <div class="panel">
+      <div class="panel-header"><span>Inputs</span><span class="tag">MTT</span></div>
+      <div class="panel-body">
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label">Buy-in ($)</label>
+            <input type="number" id="t-buyin" value="200" min="0" step="1">
+          </div>
+          <div class="field">
+            <label class="field-label">Field Size</label>
+            <input type="number" id="t-field" value="500" min="2" step="1">
+          </div>
+          <div class="field">
+            <label class="field-label">
+              ROI (%)
+              <span class="info">?<span class="tip">Expected long-run return on investment per tournament. 10–25% is strong for a winning reg; &gt;40% is elite or small-sample. Negative ROI = no bankroll can sustain play long-term.</span></span>
+            </label>
+            <input type="number" id="t-roi" value="15" step="0.5">
+          </div>
+          <div class="field">
+            <label class="field-label">Tournaments / Month</label>
+            <input type="number" id="t-vol" value="60" min="1" step="1">
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-header" style="border-top:1px solid var(--border)"><span>Required Bankroll</span><span class="tag" id="t-stakes-tag">$200 MTT</span></div>
+      <div class="output-grid">
+        <div class="output-cell">
+          <div class="output-label">Required BR</div>
+          <div class="output-value accent" id="t-br">$—</div>
+          <div class="output-sub" id="t-br-bi">— buy-ins</div>
+        </div>
+        <div class="output-cell">
+          <div class="output-label">Field Variance</div>
+          <div class="output-value" id="t-var">—</div>
+          <div class="output-sub">Adjustment factor</div>
+        </div>
+        <div class="output-cell">
+          <div class="output-label">Monthly Volume</div>
+          <div class="output-value" id="t-monthly">$—</div>
+          <div class="output-sub">Exposure / month</div>
+        </div>
+      </div>
+
+      <details>
+        <summary>How this is calculated</summary>
+        <div class="methodology">
+          <p>Tournament variance scales roughly with field size. A common heuristic: baseline 100 buy-ins, then adjust up for large fields and down for skill edge (ROI). This calculator uses:</p>
+          <div class="eq">Base_BI = 100 · √(N / 300)</div>
+          <p>Where <code>N</code> is field size; 300-player baseline normalized to 100 BI. Then adjust down for positive ROI (winning players need less bankroll; losing players need ∞):</p>
+          <div class="eq">Adj_BI = Base_BI · (1 − min(ROI, 50%) · 1.2)</div>
+          <p>Floor at <code>40</code> buy-ins regardless of edge. ROI ≤ 0 returns "not sustainable".</p>
+          <div class="eq">Required_$ = Adj_BI · Buy-in</div>
+          <ul>
+            <li>Large fields (1000+) push requirements sharply higher.</li>
+            <li>Higher volume lowers <em>variance over time</em> but not per-tournament risk — the formula intentionally ignores volume for conservatism.</li>
+            <li>If you play a mix, compute against your <em>largest regular</em> buy-in.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ACTION SELLING (shared) -->
+  <div class="panel">
+    <div class="panel-header"><span>Position Sizing / Sell Action</span><span class="tag" id="action-tag">—</span></div>
+    <div class="panel-body">
+      <div class="field-grid">
+        <div class="field">
+          <label class="field-label">Current Bankroll ($)</label>
+          <input type="number" id="current-br" value="5000" min="0" step="10">
+        </div>
+        <div class="field">
+          <label class="field-label">
+            Markup (x)
+            <span class="info">?<span class="tip">Multiplier on buy-in the backer pays. 1.0x = no markup. 1.1x is common for solid regs. Justified markup ≈ 1 + ROI, up to reasonable ceiling (1.2x for most).</span></span>
+          </label>
+          <input type="number" id="markup" value="1.0" step="0.05" min="1">
+        </div>
+      </div>
+
+      <div id="status-wrap" style="margin-top:20px"></div>
+      <div id="action-output"></div>
+    </div>
+  </div>
+
+  <footer>v1.0 · NO WARRANTIES · POKER IS −EV FOR MOST · KNOW YOUR EDGE</footer>
+</div>
+
+<script>
+  // ---------- state ----------
+  let mode = 'cash';
+
+  const $ = id => document.getElementById(id);
+  const fmt$ = n => {
+    if (!isFinite(n) || n < 0) return '$—';
+    if (n >= 1_000_000) return '$' + (n/1_000_000).toFixed(2) + 'M';
+    return '$' + Math.round(n).toLocaleString('en-US');
+  };
+  const fmtN = n => isFinite(n) ? Math.round(n).toLocaleString('en-US') : '—';
+
+  // session id for flavor
+  $('session-id').textContent = Math.random().toString(36).slice(2, 8).toUpperCase();
+
+  // mode toggle
+  document.querySelectorAll('.mode-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      $('mode-cash').classList.toggle('hidden', mode !== 'cash');
+      $('mode-tourney').classList.toggle('hidden', mode !== 'tourney');
+      recalc();
+    });
+  });
+
+  // cash custom stakes toggle
+  $('cash-stakes').addEventListener('change', () => {
+    $('cash-custom-wrap').style.display = $('cash-stakes').value === 'custom' ? 'flex' : 'none';
+    recalc();
+  });
+
+  // wire up inputs
+  ['cash-stakes','cash-sb','cash-bb','cash-wr','cash-sd',
+   't-buyin','t-field','t-roi','t-vol',
+   'current-br','markup'].forEach(id => {
+    $(id).addEventListener('input', recalc);
+  });
+
+  // ---------- calculations ----------
+  function cashRequired() {
+    let sb, bb;
+    const sel = $('cash-stakes').value;
+    if (sel === 'custom') {
+      sb = parseFloat($('cash-sb').value);
+      bb = parseFloat($('cash-bb').value);
+    } else {
+      [sb, bb] = sel.split('|').map(parseFloat);
+    }
+    const wr = parseFloat($('cash-wr').value);
+    const sd = parseFloat($('cash-sd').value);
+
+    const valid = isFinite(bb) && bb > 0 && isFinite(wr) && isFinite(sd) && sd > 0;
+    if (!valid) return { valid: false, bb, sb, stakesLabel: '—' };
+
+    const stakesLabel = `$${sb} / $${bb}`;
+    if (wr <= 0) {
+      return { valid: true, wr, sd, bb, sb, stakesLabel, sustainable: false };
+    }
+    // B_BB = (σ² / 2μ) · ln(1/RoR)
+    const lnInv = Math.log(1 / 0.05); // 2.9957
+    const brBB = (sd * sd) / (2 * wr) * lnInv;
+    const brDollars = brBB * bb;
+    const buyIn = bb * 100;
+    return {
+      valid: true, sustainable: true, wr, sd, bb, sb, stakesLabel,
+      brBB, brDollars, buyIn,
+      buyInCount: brDollars / buyIn,
+    };
+  }
+
+  function tournRequired() {
+    const buyin = parseFloat($('t-buyin').value);
+    const field = parseFloat($('t-field').value);
+    const roi = parseFloat($('t-roi').value);
+    const vol = parseFloat($('t-vol').value);
+    const valid = isFinite(buyin) && buyin > 0 && isFinite(field) && field >= 2 && isFinite(roi) && isFinite(vol) && vol >= 1;
+    if (!valid) return { valid: false, stakesLabel: '—' };
+
+    const stakesLabel = `$${buyin} MTT`;
+    if (roi <= 0) {
+      return { valid: true, sustainable: false, buyin, field, roi, vol, stakesLabel };
+    }
+    const baseBI = 100 * Math.sqrt(field / 300);
+    const roiFrac = Math.min(roi / 100, 0.5);
+    let adjBI = baseBI * (1 - roiFrac * 1.2);
+    adjBI = Math.max(adjBI, 40);
+    const brDollars = adjBI * buyin;
+    const monthly = buyin * vol;
+    return {
+      valid: true, sustainable: true, buyin, field, roi, vol, stakesLabel,
+      baseBI, adjBI, brDollars, monthly,
+      varFactor: Math.sqrt(field / 300),
+    };
+  }
+
+  // ---------- render ----------
+  function renderCash(r) {
+    $('cash-stakes-tag').textContent = r.stakesLabel;
+    if (!r.valid) {
+      $('cash-br').textContent = '$—';
+      $('cash-br').className = 'output-value accent';
+      $('cash-br-bi').textContent = '— buy-ins';
+      $('cash-br-bb').textContent = '—';
+      return;
+    }
+    if (!r.sustainable) {
+      $('cash-br').textContent = '∞';
+      $('cash-br').className = 'output-value danger';
+      $('cash-br-bi').textContent = 'Win rate ≤ 0 — not sustainable';
+      $('cash-br-bb').textContent = '—';
+      return;
+    }
+    $('cash-br').textContent = fmt$(r.brDollars);
+    $('cash-br').className = 'output-value accent';
+    $('cash-br-bi').textContent = `${r.buyInCount.toFixed(1)} buy-ins @ ${fmt$(r.buyIn)}`;
+    $('cash-br-bb').textContent = fmtN(r.brBB) + ' BB';
+  }
+
+  function renderTourney(r) {
+    $('t-stakes-tag').textContent = r.stakesLabel;
+    if (!r.valid) {
+      $('t-br').textContent = '$—';
+      $('t-br').className = 'output-value accent';
+      $('t-br-bi').textContent = '— buy-ins';
+      $('t-var').textContent = '—';
+      $('t-monthly').textContent = '$—';
+      return;
+    }
+    if (!r.sustainable) {
+      $('t-br').textContent = '∞';
+      $('t-br').className = 'output-value danger';
+      $('t-br-bi').textContent = 'ROI ≤ 0 — not sustainable';
+      $('t-var').textContent = '—';
+      $('t-monthly').textContent = fmt$(r.buyin * r.vol);
+      return;
+    }
+    $('t-br').textContent = fmt$(r.brDollars);
+    $('t-br').className = 'output-value accent';
+    $('t-br-bi').textContent = `${r.adjBI.toFixed(1)} buy-ins @ $${r.buyin}`;
+    $('t-var').textContent = r.varFactor.toFixed(2) + 'x';
+    $('t-monthly').textContent = fmt$(r.monthly);
+  }
+
+  function renderAction(required, stakesLabel, buyin) {
+    const curr = parseFloat($('current-br').value);
+    const markup = parseFloat($('markup').value);
+    const statusWrap = $('status-wrap');
+    const actionOut = $('action-output');
+    $('action-tag').textContent = stakesLabel;
+
+    if (!isFinite(required) || required <= 0 || !isFinite(curr) || curr < 0) {
+      statusWrap.innerHTML = '';
+      actionOut.innerHTML = '';
+      return;
+    }
+
+    if (curr >= required) {
+      const surplus = curr - required;
+      statusWrap.innerHTML = `
+        <div class="status-banner ok">
+          <span>Bankroll Sufficient — play 100% own action</span>
+          <span class="val">+${fmt$(surplus)} cushion</span>
+        </div>`;
+      actionOut.innerHTML = '';
+      return;
+    }
+
+    // short
+    const shortfall = required - curr;
+    const sellFrac = shortfall / required; // fraction of action to sell
+    const sellPct = sellFrac * 100;
+    const retainPct = 100 - sellPct;
+    const mk = isFinite(markup) && markup >= 1 ? markup : 1.0;
+
+    let backerCost, dollarPerBI;
+    if (mode === 'cash') {
+      // represent "action to sell" against one buy-in (100 BB) as a practical unit
+      dollarPerBI = buyin; // buyin is 100BB dollars in cash
+    } else {
+      dollarPerBI = buyin;
+    }
+    // backer pays: sellFrac * buyin * markup
+    const perBIBackerCost = sellFrac * dollarPerBI * mk;
+    const perBIYouPay = (1 - sellFrac) * dollarPerBI;
+
+    statusWrap.innerHTML = `
+      <div class="status-banner short">
+        <span>Bankroll Short — Sell Action</span>
+        <span class="val">Shortfall ${fmt$(shortfall)}</span>
+      </div>`;
+
+    const summaryLine = `Selling ${sellPct.toFixed(1)}% of action at ${mk.toFixed(2)}x markup. Per ${fmt$(dollarPerBI)} buy-in: backer pays ${fmt$(perBIBackerCost)}, I cover ${fmt$(perBIYouPay)}. Retaining ${retainPct.toFixed(1)}%.`;
+
+    actionOut.innerHTML = `
+      <div class="output-grid" style="margin-top:20px">
+        <div class="output-cell">
+          <div class="output-label">Sell %</div>
+          <div class="output-value accent">${sellPct.toFixed(1)}%</div>
+          <div class="output-sub">Of action</div>
+        </div>
+        <div class="output-cell">
+          <div class="output-label">Retain %</div>
+          <div class="output-value">${retainPct.toFixed(1)}%</div>
+          <div class="output-sub">Your piece</div>
+        </div>
+        <div class="output-cell">
+          <div class="output-label">Backer Cost / BI</div>
+          <div class="output-value">${fmt$(perBIBackerCost)}</div>
+          <div class="output-sub">@ ${mk.toFixed(2)}x markup</div>
+        </div>
+        <div class="output-cell">
+          <div class="output-label">Your Cost / BI</div>
+          <div class="output-value">${fmt$(perBIYouPay)}</div>
+          <div class="output-sub">Reduced exposure</div>
+        </div>
+      </div>
+      <div class="action-summary">
+        <button class="copy-btn" onclick="copySummary(this)">Copy</button>
+        <span class="line">${summaryLine}</span>
+      </div>
+      <details style="margin-top:0; border-top:1px solid var(--border)">
+        <summary>How this is calculated</summary>
+        <div class="methodology">
+          <p>Sell fraction is the portion of your action covered by a backer so your <em>own</em> exposure fits your actual bankroll:</p>
+          <div class="eq">sell% = (required_BR − current_BR) / required_BR</div>
+          <p>Markup compensates the backer for your positive ROI — they pay above face value on the buy-in:</p>
+          <div class="eq">backer_cost = sell% × buy-in × markup</div>
+          <p>Fair markup ≈ <code>1 + ROI</code>. Overcharging shrinks your backer pool; undercharging gives away EV.</p>
+        </div>
+      </details>`;
+  }
+
+  window.copySummary = function(btn) {
+    const el = btn.parentElement.querySelector('.line');
+    navigator.clipboard.writeText(el.textContent).then(() => {
+      const old = btn.textContent;
+      btn.textContent = 'Copied';
+      setTimeout(() => btn.textContent = old, 1200);
+    });
+  };
+
+  function recalc() {
+    if (mode === 'cash') {
+      const r = cashRequired();
+      renderCash(r);
+      const required = r.valid && r.sustainable ? r.brDollars : 0;
+      const buyin = r.valid ? (r.bb * 100) : 0;
+      renderAction(required, r.stakesLabel, buyin);
+    } else {
+      const r = tournRequired();
+      renderTourney(r);
+      const required = r.valid && r.sustainable ? r.brDollars : 0;
+      const buyin = r.valid ? r.buyin : 0;
+      renderAction(required, r.stakesLabel, buyin);
+    }
+  }
+
+  recalc();
+</script>
+</body>
+</html>
