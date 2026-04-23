@@ -276,6 +276,50 @@
     </div>
   </section>
 
+  <!-- ROR PROBE (shared) -->
+  <div class="panel">
+    <div class="panel-header"><span>Risk-of-Ruin Probe</span><span class="tag" id="probe-tag">—</span></div>
+    <div class="panel-body">
+      <div class="field-grid">
+        <div class="field">
+          <label class="field-label">
+            Probe Bankroll ($)
+            <span class="info">?<span class="tip">Enter any bankroll amount to see the resulting risk of ruin at your current win rate / ROI. Useful for testing "what if I played with $X?"</span></span>
+          </label>
+          <input type="number" id="probe-br" value="5000" min="0" step="50">
+        </div>
+      </div>
+      <div class="output-grid" style="margin-top:20px">
+        <div class="output-cell">
+          <div class="output-label">Risk of Ruin</div>
+          <div class="output-value accent" id="probe-ror">—</div>
+          <div class="output-sub" id="probe-ror-sub">At this bankroll</div>
+        </div>
+        <div class="output-cell">
+          <div class="output-label">Buy-ins Covered</div>
+          <div class="output-value" id="probe-bi">—</div>
+          <div class="output-sub" id="probe-bi-sub">Deep / shallow</div>
+        </div>
+        <div class="output-cell">
+          <div class="output-label">Verdict</div>
+          <div class="output-value" id="probe-verdict">—</div>
+          <div class="output-sub" id="probe-verdict-sub">Survival outlook</div>
+        </div>
+      </div>
+      <details>
+        <summary>How this is calculated</summary>
+        <div class="methodology">
+          <p><b>Cash:</b> Direct closed-form from Brownian motion:</p>
+          <div class="eq">RoR = exp( −2 · μ · B / σ² )</div>
+          <p>Where <code>B</code> is your probe bankroll expressed in BB and <code>μ, σ</code> are your BB/100 win rate and standard deviation.</p>
+          <p><b>Tournament:</b> No closed-form exists because MTT results are non-Gaussian (heavy right tail, frequent zero outcomes). We approximate by mapping buy-in count to an empirical survival curve calibrated so the <em>required</em> bankroll from above yields ~5% RoR:</p>
+          <div class="eq">RoR ≈ exp( −3 · (BI_actual / BI_required) )</div>
+          <p>Treat the tournament number as a rough guide, not a precise figure. Small fields with strong edge tolerate lower buy-in counts; large fields do not.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+
   <!-- ACTION SELLING (shared) -->
   <div class="panel">
     <div class="panel-header"><span>Position Sizing / Sell Action</span><span class="tag" id="action-tag">—</span></div>
@@ -338,7 +382,7 @@
   // wire up inputs
   ['cash-stakes','cash-sb','cash-bb','cash-wr','cash-sd',
    't-buyin','t-field','t-roi','t-vol',
-   'current-br','markup'].forEach(id => {
+   'probe-br','current-br','markup'].forEach(id => {
     $(id).addEventListener('input', recalc);
   });
 
@@ -545,18 +589,75 @@
     });
   };
 
+  function renderProbe(r, required, buyin) {
+    $('probe-tag').textContent = r.stakesLabel || '—';
+    const probeBR = parseFloat($('probe-br').value);
+    const rorEl = $('probe-ror');
+    const biEl = $('probe-bi');
+    const vEl = $('probe-verdict');
+    if (!r.valid || !isFinite(probeBR) || probeBR <= 0 || !buyin) {
+      rorEl.textContent = '—'; rorEl.className = 'output-value accent';
+      biEl.textContent = '—'; $('probe-bi-sub').textContent = '—';
+      vEl.textContent = '—'; vEl.className = 'output-value';
+      $('probe-verdict-sub').textContent = '—';
+      return;
+    }
+    if (!r.sustainable) {
+      rorEl.textContent = '100%'; rorEl.className = 'output-value danger';
+      $('probe-ror-sub').textContent = 'Edge ≤ 0 — ruin certain';
+      biEl.textContent = (probeBR / buyin).toFixed(1);
+      $('probe-bi-sub').textContent = `${fmt$(buyin)} each`;
+      vEl.textContent = 'DEGEN'; vEl.className = 'output-value danger';
+      $('probe-verdict-sub').textContent = 'Do not play';
+      return;
+    }
+
+    let ror;
+    if (mode === 'cash') {
+      const brBB = probeBR / r.bb;
+      ror = Math.exp(-2 * r.wr * brBB / (r.sd * r.sd));
+    } else {
+      const ratio = probeBR / required;
+      ror = Math.exp(-3 * ratio);
+    }
+    ror = Math.min(Math.max(ror, 0), 1);
+    const pct = ror * 100;
+    rorEl.textContent = pct >= 10 ? pct.toFixed(1) + '%'
+                      : pct >= 0.1 ? pct.toFixed(2) + '%'
+                      : pct >= 0.001 ? pct.toFixed(4) + '%'
+                      : '<0.001%';
+    rorEl.className = 'output-value ' + (pct < 5 ? 'accent' : pct < 20 ? 'warn' : 'danger');
+    $('probe-ror-sub').textContent = `At ${fmt$(probeBR)}`;
+
+    const biCount = probeBR / buyin;
+    biEl.textContent = biCount.toFixed(1);
+    $('probe-bi-sub').textContent = `${fmt$(buyin)} each`;
+
+    let verdict, vClass, vSub;
+    if (pct < 1) { verdict = 'NITTY'; vClass = 'accent'; vSub = 'Overrolled'; }
+    else if (pct < 5) { verdict = 'SAFE'; vClass = 'accent'; vSub = 'Meets 5% target'; }
+    else if (pct < 15) { verdict = 'LEAN'; vClass = 'warn'; vSub = 'Playable, tight'; }
+    else if (pct < 40) { verdict = 'RISKY'; vClass = 'warn'; vSub = 'Sell action'; }
+    else { verdict = 'DANGER'; vClass = 'danger'; vSub = 'Likely ruin'; }
+    vEl.textContent = verdict;
+    vEl.className = 'output-value ' + vClass;
+    $('probe-verdict-sub').textContent = vSub;
+  }
+
   function recalc() {
     if (mode === 'cash') {
       const r = cashRequired();
       renderCash(r);
       const required = r.valid && r.sustainable ? r.brDollars : 0;
       const buyin = r.valid ? (r.bb * 100) : 0;
+      renderProbe(r, required, buyin);
       renderAction(required, r.stakesLabel, buyin);
     } else {
       const r = tournRequired();
       renderTourney(r);
       const required = r.valid && r.sustainable ? r.brDollars : 0;
       const buyin = r.valid ? r.buyin : 0;
+      renderProbe(r, required, buyin);
       renderAction(required, r.stakesLabel, buyin);
     }
   }
